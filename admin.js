@@ -498,6 +498,34 @@ function converterDataIsoParaBr(dataIso) {
 }
 
 // ========================================================
+// REGRA DE VIGÊNCIA DA CARGA HORÁRIA (ATÉ 15/12/2026 vs A PARTIR DE 16/12/2026)
+// ========================================================
+const DATA_INICIO_NOVA_CARGA_824 = new Date(2026, 11, 16, 0, 0, 0, 0); // 16/12/2026
+
+function calcularCargaObrigatoriaDia(user, objetoData) {
+    const dataRef = new Date(objetoData.getFullYear(), objetoData.getMonth(), objetoData.getDate(), 0, 0, 0, 0);
+    const diaDaSemana = dataRef.getDay();
+    const cargaSegSex = user ? (user.cargaSegSex || "08:00") : "08:00";
+    const cargaSab = user ? (user.cargaSab || "04:00") : "04:00";
+    const cargaDom = user ? (user.cargaDom || "00:00") : "00:00";
+
+    if (diaDaSemana === 6) {
+        const minCalc = bolarTempoParaMinutos(cargaSab);
+        return minCalc !== null ? minCalc : 240;
+    } else if (diaDaSemana === 0) {
+        const minCalc = bolarTempoParaMinutos(cargaDom);
+        return minCalc !== null ? minCalc : 0;
+    } else {
+        // A partir de 16/12/2026 a carga horária de seg a sex passa a ser 08:24 (504 minutos)
+        if (dataRef >= DATA_INICIO_NOVA_CARGA_824) {
+            return 504;
+        }
+        const minCalc = bolarTempoParaMinutos(cargaSegSex);
+        return minCalc !== null ? minCalc : 480;
+    }
+}
+
+// ========================================================
 // INTERPRETA DATA DE ADMISSÃO DA FICHA DO COLABORADOR
 // ========================================================
 function obterDataAdmissaoDate(user) {
@@ -771,20 +799,7 @@ function consolidarLogsBrutos(logsArray) {
                 return;
             }
 
-            const cargaSegSex = user ? (user.cargaSegSex || "08:00") : "08:00";
-            const cargaSab = user ? (user.cargaSab || "04:00") : "04:00";
-            const cargaDom = user ? (user.cargaDom || "00:00") : "00:00";
-            let cargaObrigatoriaDoDia = 0; 
-            if (diaDaSemana === 6) { 
-                const minCalc = bolarTempoParaMinutos(cargaSab);
-                cargaObrigatoriaDoDia = minCalc !== null ? minCalc : 240;
-            } else if (diaDaSemana === 0) { 
-                const minCalc = bolarTempoParaMinutos(cargaDom);
-                cargaObrigatoriaDoDia = minCalc !== null ? minCalc : 0;
-            } else { 
-                const minCalc = bolarTempoParaMinutos(cargaSegSex);
-                cargaObrigatoriaDoDia = minCalc !== null ? minCalc : 480;
-            }
+            let cargaObrigatoriaDoDia = calcularCargaObrigatoriaDia(user, objetoData);
 
             // Regra Hora Extra 100% (Domingo ou Feriado Trabalhado):
             // Mostra 04:00 trabalhadas + 04:00 extras na linha, e credita 08:00 no saldo final
@@ -879,9 +894,6 @@ function preencherCalendarioCompleto(dadosConsolidados, dataInicioStr, dataFimSt
     if (!dataInicioStr || !dataFimStr) return dadosConsolidados;
     const user = bancoUsuarios.find(u => String(u.id) === String(colaboradorId));
     const nomeColab = user ? user.nome : (dadosConsolidados[0] ? dadosConsolidados[0].nome : "Colaborador");
-    const cargaSegSex = user ? (user.cargaSegSex || "08:00") : "08:00";
-    const cargaSab = user ? (user.cargaSab || "04:00") : "04:00";
-    const cargaDom = user ? (user.cargaDom || "00:00") : "00:00";
     const dataAdmissao = obterDataAdmissaoDate(user);
 
     const dInicio = new Date(dataInicioStr + "T00:00:00");
@@ -903,20 +915,7 @@ function preencherCalendarioCompleto(dadosConsolidados, dataInicioStr, dataFimSt
             listaCompleta.push(mapaExistentes[dataFormatada]);
         } else {
             const isAntesAdmissao = (dataAdmissao && cur < dataAdmissao);
-
-            let cargaObrigatoria = 0;
-            if (!isAntesAdmissao) {
-                if (diaDaSemana === 6) { 
-                    const minCalc = bolarTempoParaMinutos(cargaSab);
-                    cargaObrigatoria = minCalc !== null ? minCalc : 240;
-                } else if (diaDaSemana === 0) { 
-                    const minCalc = bolarTempoParaMinutos(cargaDom);
-                    cargaObrigatoria = minCalc !== null ? minCalc : 0;
-                } else { 
-                    const minCalc = bolarTempoParaMinutos(cargaSegSex);
-                    cargaObrigatoria = minCalc !== null ? minCalc : 480;
-                }
-            }
+            const cargaObrigatoria = isAntesAdmissao ? 0 : calcularCargaObrigatoriaDia(user, cur);
 
             let strExtras = "00:00";
             let corExtras = "text-secondary";
