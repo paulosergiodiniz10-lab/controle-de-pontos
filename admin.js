@@ -510,6 +510,10 @@ function calcularCargaObrigatoriaDia(user, objetoData) {
     const cargaDom = user ? (user.cargaDom || "00:00") : "00:00";
 
     if (diaDaSemana === 6) {
+        // A partir de 16/12/2026, sábado passa a ser folga remunerada (carga 00:00)
+        if (dataRef >= DATA_INICIO_NOVA_CARGA_824) {
+            return 0;
+        }
         const minCalc = bolarTempoParaMinutos(cargaSab);
         return minCalc !== null ? minCalc : 240;
     } else if (diaDaSemana === 0) {
