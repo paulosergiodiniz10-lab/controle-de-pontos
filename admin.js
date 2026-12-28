@@ -711,6 +711,7 @@ function consolidarLogsBrutos(logsArray) {
                 horasExtras: "00:00",
                 classeCorExtra: "text-muted",
                 isDomingo: false,
+                isSabado: false,
                 isPreAdmissao: false,
                 statusDia: "NORMAL",
                 observacoes: [],
@@ -788,6 +789,7 @@ function consolidarLogsBrutos(logsArray) {
             const objetoData = new Date(partesData[2], partesData[1] - 1, partesData[0], 0, 0, 0, 0);
             const diaDaSemana = objetoData.getDay(); 
             r.isDomingo = (diaDaSemana === 0);
+            r.isSabado = (diaDaSemana === 6);
             const user = bancoUsuarios.find(u => String(u.id) === String(r.colaboradorId));
             const dataAdmissao = obterDataAdmissaoDate(user);
 
@@ -949,6 +951,7 @@ function preencherCalendarioCompleto(dadosConsolidados, dataInicioStr, dataFimSt
                 horasExtras: strExtras,
                 classeCorExtra: corExtras,
                 isDomingo: (diaDaSemana === 0),
+                isSabado: (diaDaSemana === 6),
                 isPreAdmissao: isAntesAdmissao,
                 statusDia: "NORMAL",
                 observacoes: [],
@@ -1402,10 +1405,12 @@ async function filtrarRelatorioTela() {
             tagStatusHtml = ` <span class="badge bg-danger text-white border ms-1" style="font-size:0.65rem;">EDITADO</span>`;
         } else if (r.isDomingo) {
             tagStatusHtml = ` <span class="badge bg-secondary bg-opacity-25 text-secondary border ms-1" style="font-size:0.65rem;">DOM</span>`;
+        } else if (r.isSabado) {
+            tagStatusHtml = ` <span class="badge bg-secondary bg-opacity-25 text-secondary border ms-1" style="font-size:0.65rem;">SAB</span>`;
         }
         const objDiaBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(r))));
         const tr = document.createElement('tr');
-        if (r.isDomingo || r.isPreAdmissao || (r.statusDia && r.statusDia !== "NORMAL")) {
+        if (r.isDomingo || r.isSabado || r.isPreAdmissao || (r.statusDia && r.statusDia !== "NORMAL")) {
             tr.setAttribute('style', 'background-color: #f8fafc;');
         }
 
@@ -1653,6 +1658,8 @@ async function exportarPontosExcel() {
                 textoObsFinal = `Folga BH Parcial (${r.horasAbono || ''} debitadas)`;
             } else if (r.isDomingo) {
                 textoObsFinal = "Descanso Semanal (DSR / Domingo)";
+            } else if (r.isSabado) {
+                textoObsFinal = "Descanso Semanal (Sábado)";
             }
 
             let tagExcel = "";
@@ -1670,6 +1677,8 @@ async function exportarPontosExcel() {
                 tagExcel = ` (${r.statusDia})`;
             } else if (r.isDomingo) {
                 tagExcel = " (DOM)";
+            } else if (r.isSabado) {
+                tagExcel = " (SAB)";
             }
             const dataStrExcel = `${r.data}${tagExcel}`;
             matrizPlanilha.push([dataStrExcel, r.nome, r.entrada, r.almocoIda, r.almocoVolta, r.saida, r.horasTrabalhadas, r.horasExtras, textoObsFinal]);
@@ -1781,7 +1790,7 @@ async function exportarPontosExcel() {
                     cell.s = estiloHeaderTabela;
                 } else if (R >= 11 && R < idxTitle - 1) {
                     const strCelulaData = String(matrizPlanilha[R][0] || "");
-                    const isDSR = strCelulaData.includes("DOM") || strCelulaData.includes("PRÉ-ADMISSÃO");
+                    const isDSR = strCelulaData.includes("DOM") || strCelulaData.includes("SAB") || strCelulaData.includes("PRÉ-ADMISSÃO");
                     const isPar = (R % 2 === 0);
                     if (isDSR) {
                         cell.s = JSON.parse(JSON.stringify(estiloLinhaDSR));
