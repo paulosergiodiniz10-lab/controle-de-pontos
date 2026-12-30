@@ -520,12 +520,13 @@ function calcularCargaObrigatoriaDia(user, objetoData) {
         const minCalc = bolarTempoParaMinutos(cargaDom);
         return minCalc !== null ? minCalc : 0;
     } else {
-        // A partir de 16/12/2026 a carga horária de seg a sex passa a ser 08:24 (504 minutos)
-        if (dataRef >= DATA_INICIO_NOVA_CARGA_824) {
+        const minCadastro = bolarTempoParaMinutos(cargaSegSex);
+        const cargaBase = minCadastro !== null ? minCadastro : 480;
+        // A partir de 16/12/2026, apenas quem tem carga padrão 08:00 (480 min) passa para 08:24 (504 min)
+        if (dataRef >= DATA_INICIO_NOVA_CARGA_824 && cargaBase === 480) {
             return 504;
         }
-        const minCalc = bolarTempoParaMinutos(cargaSegSex);
-        return minCalc !== null ? minCalc : 480;
+        return cargaBase;
     }
 }
 
